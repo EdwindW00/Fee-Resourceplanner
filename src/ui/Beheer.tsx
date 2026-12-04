@@ -40,7 +40,9 @@ export function Beheer({ tab, stam, setStam, projecten }: Props) {
 
   return (
     <section className="pagina">
-      <h1>Beheer</h1>
+      <header className="paginakop">
+        <h1>Beheer</h1>
+      </header>
       <p className="uitleg">
         Stamdata voor alle projecten in deze browser. Wijzigt een tarief, dan rekenen bestaande projecten automatisch mee. In de definitieve versie
         beheert finance/bedrijfsbureau dit centraal (spec §3).
