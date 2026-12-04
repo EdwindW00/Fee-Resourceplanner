@@ -1535,3 +1535,74 @@ div.focus {
     display: none;
   }
 }
+
+/* ---------- PDF-export ---------- */
+.pdfknop {
+  position: relative;
+}
+.pdfmenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 30;
+  width: 340px;
+  padding: 16px;
+  background: var(--papier);
+  border: 1px solid var(--lijn);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(19, 41, 75, 0.18);
+  animation: pdfmenuIn 160ms ease-out;
+  transform-origin: top right;
+}
+.pdfmenu h3 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  color: var(--navy);
+}
+.pdfmenu > p {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  color: var(--tekst-2);
+}
+.pdfmenu-optie {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px;
+  margin: 0 -8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.pdfmenu-optie:hover {
+  background: var(--navy-zacht);
+}
+.pdfmenu-optie input {
+  margin-top: 3px;
+  accent-color: var(--navy);
+}
+.pdfmenu-optie b {
+  display: block;
+  font-size: 13.5px;
+}
+.pdfmenu-optie small {
+  display: block;
+  font-size: 12px;
+  color: var(--tekst-2);
+  line-height: 1.35;
+}
+.pdfmenu button.groot {
+  width: 100%;
+  justify-content: center;
+  margin-top: 12px;
+}
+@keyframes pdfmenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+@media (max-width: 900px) {
+  .pdfmenu {
+    width: min(340px, calc(100vw - 32px));
+  }
+}
