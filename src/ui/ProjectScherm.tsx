@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icoon } from './Icoon';
+import { PdfKnop } from './PdfKnop';
 import { FaseStrip, projectPeriode } from './FaseStrip';
 import { fmtEuro, fmtPct, fmtUren } from './format';
 import { bereken, type Resultaat } from '../core/calc';
@@ -98,9 +99,10 @@ export function ProjectScherm({ project, stam, tab, focus, onWijzig }: { project
             <span className="stip" aria-hidden />
             {r.aantalFouten ? `${r.aantalFouten} ${r.aantalFouten === 1 ? 'fout' : 'fouten'} op te lossen` : 'Geen meldingen'}
           </a>
-          <button onClick={() => download(`${veiligeNaam(project.naam)}.json`, projectNaarJson(project, stam), 'application/json')}>
-            <Icoon naam="download" /> Exporteren
+          <button title="Project-back-up (JSON) downloaden" onClick={() => download(`${veiligeNaam(project.naam)}.json`, projectNaarJson(project, stam), 'application/json')}>
+            <Icoon naam="download" /> JSON
           </button>
+          <PdfKnop p={project} r={r} />
         </div>
         <div className="kerncijfers-balk">
           <div>

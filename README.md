@@ -43,7 +43,8 @@ alleen in de browser van wie ze importeert.
 | Beheer: medewerkers, tarieven, feestdagen; import uit de Excel-template | ✔ |
 | Autosave (browser) en project-back-up als JSON (export/import) | ✔ |
 | Login (SSO), database, delen, versiegeschiedenis, offerte bevriezen | ✘ volgt (§11 fase 3) |
-| Planning exporteren naar XLSX/PDF | ✘ volgt (§11 fase 4); afdrukken via de browser werkt |
+| PDF-export (§9): honorarium/budget (alle onderdelen van tab Budget) + planning (Gantt), A3 liggend, uurtarieven aan/uit | ✔ `src/pdf.ts` |
+| Planning exporteren naar XLSX | ✘ volgt (§11 fase 4) |
 | Import van een ingevulde Excel-planning (Project/Team/Inzet) | ✘ volgt (§11 fase 5) |
 
 ## Aannames en keuzes
@@ -64,6 +65,21 @@ alleen in de browser van wie ze importeert.
 - **Acceptatietest §12.1 (Politie Zwolle):** het bestand `… voorbeeld Politie Zwolle.xlsx` zit niet in de
   repo. De fasestructuur en de projecttarieven zijn getest; de volledige uitkomst (1.734 uur, € 289.198,
   78 PACO-regels) nog niet, omdat de inzetregels ontbreken.
+
+## PDF-export
+
+Knop **PDF** rechtsboven in een project. De PDF wordt in de browser gemaakt (jsPDF, vectortekst) en
+bestaat uit:
+
+1. **Honorarium**: projectgegevens, kerncijfers, fasebalk, *Honorarium per fase* (uren, honorarium, %,
+   kantooropslag, totaal incl. opslag) en het blok *Vaste prijs* (met de gele markering bij een verschil).
+2. **Team en uren per fase**: uren per rol × fase met projecttarief, plus de tarieven per jaar.
+3. **Uren en honorarium per maand**: per rol, met totaal en cumulatief (maanden volgens de donderdag
+   van de week, zoals op tab Budget en in de PACO-export).
+4. **Planning**: de Gantt per 52 weken per pagina, met alleen de fases die in die weken vallen.
+
+Met *Uurtarieven tonen* uit verdwijnen tarieven, gemiddelde uurtarieven en het honorarium per rol per
+maand, voor een versie zonder tarieven.
 
 ## Vormgeving
 
