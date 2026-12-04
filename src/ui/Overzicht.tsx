@@ -5,6 +5,8 @@ import { dupliceerProject, nieuwProject } from '../core/model';
 import type { Project, Stamdata } from '../core/types';
 import { projectUitJson } from '../io';
 import { fmtEuro, fmtUren } from './format';
+import { FaseStrip } from './FaseStrip';
+import { Icoon } from './Icoon';
 
 interface Props {
   projecten: Project[];
@@ -51,17 +53,30 @@ export function Overzicht({ projecten, setProjecten, stam, setStam }: Props) {
 
   return (
     <section className="pagina">
-      <h1>Projecten</h1>
+      <header className="paginakop">
+        <h1>Projecten</h1>
+        <p>Planningen voor offertes: uren, tarieven en honorarium per fase.</p>
+      </header>
       <div className="werkbalk">
-        <button className="primair" onClick={nieuw}>
-          + Nieuw project
-        </button>
-        <input className="zoek" placeholder="Zoeken op naam, opdrachtgever of projectnummer" value={zoek} onChange={(e) => setZoek(e.target.value)} />
-        <label className="vink">
-          <input type="checkbox" checked={toonArchief} onChange={(e) => setToonArchief(e.target.checked)} /> Archief tonen
+        <label className="zoekveld">
+          <Icoon naam="zoek" />
+          <input placeholder="Zoek op naam, opdrachtgever of projectnummer" value={zoek} onChange={(e) => setZoek(e.target.value)} aria-label="Zoeken" />
         </label>
+        <div className="segment" role="group" aria-label="Weergave">
+          <button className={!toonArchief ? 'aan' : ''} onClick={() => setToonArchief(false)}>
+            Lopend
+          </button>
+          <button className={toonArchief ? 'aan' : ''} onClick={() => setToonArchief(true)}>
+            Archief
+          </button>
+        </div>
         <span className="vul" />
-        <button onClick={() => bestandRef.current?.click()}>Project importeren (JSON)</button>
+        <button onClick={() => bestandRef.current?.click()}>
+          <Icoon naam="upload" /> Importeren
+        </button>
+        <button className="primair" onClick={nieuw}>
+          <Icoon naam="plus" /> Nieuw project
+        </button>
         <input
           ref={bestandRef}
           type="file"
@@ -75,66 +90,97 @@ export function Overzicht({ projecten, setProjecten, stam, setStam }: Props) {
         />
       </div>
       {lijst.length === 0 ? (
-        <p className="leeg">{toonArchief ? 'Geen gearchiveerde projecten.' : 'Nog geen projecten. Klik op “Nieuw project”.'}</p>
+        toonArchief || zoek ? (
+          <div className="leegstaat">
+            <h2>{zoek ? 'Geen projecten gevonden' : 'Het archief is leeg'}</h2>
+            <p>{zoek ? `Niets gevonden voor “${zoek}”. Probeer een deel van de naam of het projectnummer.` : 'Gearchiveerde projecten verschijnen hier.'}</p>
+          </div>
+        ) : (
+          <div className="leegstaat start">
+            <h2>Maak je eerste planning</h2>
+            <ol className="stappen">
+              <li>
+                <b>Medewerkers en tarieven importeren</b>
+                <span>
+                  Onder <a href="#/beheer">Beheer</a>, uit de Excel-template.
+                </span>
+              </li>
+              <li>
+                <b>Project aanmaken</b>
+                <span>Startdatum en fases invullen.</span>
+              </li>
+              <li>
+                <b>Team en inzet invullen</b>
+                <span>De planning, het budget en de PACO-export rekenen direct mee.</span>
+              </li>
+            </ol>
+            <button className="primair groot" onClick={nieuw}>
+              <Icoon naam="plus" /> Nieuw project
+            </button>
+          </div>
+        )
       ) : (
-        <table className="tabel">
-          <thead>
-            <tr>
-              <th>Project</th>
-              <th>Opdrachtgever</th>
-              <th>PACO-nr</th>
-              <th>Start</th>
-              <th className="num">Uren</th>
-              <th className="num">Totaal incl. opslag</th>
-              <th>Status</th>
-              <th>Gewijzigd</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {lijst.map((p) => {
-              const r = bereken(p, stam);
-              return (
-                <tr key={p.id}>
-                  <td>
-                    <a href={`#/p/${p.id}/planning`}>{p.naam || '(naamloos)'}</a>
-                  </td>
-                  <td>{p.opdrachtgever}</td>
-                  <td>{p.pacoProjectnr}</td>
-                  <td>{isGeldigeDatum(p.startdatum) ? fmtDatum(dagNr(p.startdatum)) : ''}</td>
-                  <td className="num">{fmtUren(r.urenTotaal)}</td>
-                  <td className="num">{fmtEuro(r.budget.totaal)}</td>
-                  <td className={r.aantalFouten ? 'st-fout status' : 'st-ok status'}>{r.aantalFouten ? `⚠ ${r.aantalFouten}` : '✔'}</td>
-                  <td>{p.gewijzigdOp ? new Date(p.gewijzigdOp).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' }) : ''}</td>
-                  <td className="acties">
-                    <button
-                      onClick={() => {
-                        const k = { ...dupliceerProject(p), gewijzigdOp: new Date().toISOString() };
-                        setProjecten((l) => [...l, k]);
-                      }}
-                    >
-                      Dupliceren
+        <ul className="projectlijst">
+          {lijst.map((p, i) => {
+            const r = bereken(p, stam);
+            return (
+              <li key={p.id} style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
+                <a className="pl-hoofd" href={`#/p/${p.id}/planning`}>
+                  <span className="pl-naam">{p.naam || 'Naamloos project'}</span>
+                  <span className="pl-sub">
+                    {p.opdrachtgever && <span>{p.opdrachtgever}</span>}
+                    {p.pacoProjectnr && <span>{p.pacoProjectnr}</span>}
+                    {isGeldigeDatum(p.startdatum) ? <span>Start {fmtDatum(dagNr(p.startdatum))}</span> : <span className="let-tekst">Nog geen startdatum</span>}
+                  </span>
+                </a>
+                <div className="pl-strip">
+                  <FaseStrip r={r} klein />
+                </div>
+                <div className="pl-cijfer">
+                  <b>{fmtUren(r.urenTotaal) || '0'}</b>
+                  <span>uur</span>
+                </div>
+                <div className="pl-cijfer">
+                  <b>{fmtEuro(r.budget.totaal)}</b>
+                  <span>incl. opslag</span>
+                </div>
+                <a href={`#/p/${p.id}/controles`} className={`statuslabel klein ${r.aantalFouten ? 'fout' : 'ok'}`} title={r.aantalFouten ? `${r.aantalFouten} fouten` : 'Geen meldingen'}>
+                  <span className="stip" aria-hidden />
+                  {r.aantalFouten ? r.aantalFouten : 'OK'}
+                </a>
+                <div className="pl-acties">
+                  <button
+                    className="icoonknop"
+                    title="Dupliceren"
+                    aria-label={`${p.naam} dupliceren`}
+                    onClick={() => {
+                      const k = { ...dupliceerProject(p), gewijzigdOp: new Date().toISOString() };
+                      setProjecten((l) => [...l, k]);
+                    }}
+                  >
+                    <Icoon naam="kopie" />
+                  </button>
+                  <button
+                    className="icoonknop"
+                    title={p.gearchiveerd ? 'Terugzetten' : 'Archiveren'}
+                    aria-label={`${p.naam} ${p.gearchiveerd ? 'terugzetten' : 'archiveren'}`}
+                    onClick={() => setProjecten((l) => l.map((x) => (x.id === p.id ? { ...x, gearchiveerd: !x.gearchiveerd } : x)))}
+                  >
+                    <Icoon naam="archief" />
+                  </button>
+                  {p.gearchiveerd && (
+                    <button className="gevaar" onClick={() => confirm(`'${p.naam}' definitief verwijderen?`) && setProjecten((l) => l.filter((x) => x.id !== p.id))}>
+                      Verwijderen
                     </button>
-                    <button onClick={() => setProjecten((l) => l.map((x) => (x.id === p.id ? { ...x, gearchiveerd: !x.gearchiveerd } : x)))}>
-                      {p.gearchiveerd ? 'Terugzetten' : 'Archiveren'}
-                    </button>
-                    {p.gearchiveerd && (
-                      <button
-                        className="gevaar"
-                        onClick={() => confirm(`'${p.naam}' definitief verwijderen?`) && setProjecten((l) => l.filter((x) => x.id !== p.id))}
-                      >
-                        Verwijderen
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
       <p className="voetnoot">
-        Projecten worden automatisch opgeslagen in deze browser (lokale opslag). Maak met “Exporteren (JSON)” in een project een back-up of
+        Projecten worden automatisch opgeslagen in deze browser (lokale opslag). Maak met “Exporteren” in een project een back-up of
         deel een project met een collega. Inloggen, delen en een centrale database volgen in een volgende stap.
       </p>
     </section>

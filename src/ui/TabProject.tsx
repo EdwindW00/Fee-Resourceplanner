@@ -169,6 +169,7 @@ export function TabProject({ p, r, wijzig, focus }: TabProps) {
           Bijvoorbeeld een kerstsluiting: zet een projectweek op 0%. Bij ‘Totaal uren’ schuiven de uren dan naar de andere weken; het totaal blijft
           gelijk.
         </p>
+        {p.kalenderAfwijkingen.length > 0 && (
         <table className="tabel invoertabel">
           <thead>
             <tr>
@@ -206,6 +207,7 @@ export function TabProject({ p, r, wijzig, focus }: TabProps) {
             })}
           </tbody>
         </table>
+        )}
         <button onClick={() => wijzig((d) => void d.kalenderAfwijkingen.push({ weekIndex: 1, beschikbaarheidPct: 0, opmerking: '' }))}>+ Afwijking toevoegen</button>
       </div>
     </div>

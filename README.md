@@ -65,6 +65,14 @@ alleen in de browser van wie ze importeert.
   repo. De fasestructuur en de projecttarieven zijn getest; de volledige uitkomst (1.734 uur, € 289.198,
   78 PACO-regels) nog niet, omdat de inzetregels ontbreken.
 
+## Vormgeving
+
+Alle merkkleuren en lettertypen staan bovenin `src/styles.css` (`:root`). De navy-tint en het lettertype
+Barlow (zelf gehost via `@fontsource`, dus zonder externe verzoeken) zijn een **aanname**: vervang ze door
+de officiële waarden uit de Drees & Sommer-huisstijl zodra die beschikbaar zijn. De fasekleuren,
+`#DAE3F3`, `#ED7D31` en de statuskleuren komen uit het D&S-planningsformat (spec §8).
+Animaties worden uitgeschakeld als het systeem 'beweging beperken' aan heeft staan.
+
 ## Structuur
 
 ```
