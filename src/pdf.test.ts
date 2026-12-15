@@ -20,7 +20,7 @@ const tekstVan = (d: ReturnType<typeof maakPdf>) => d.output();
 describe('PDF-export', () => {
   it('maakt honorarium- en planningspagina’s (90 weken → 2 Gantt-pagina’s)', () => {
     const p = voorbeeld();
-    const d = maakPdf(p, bereken(p, stam), { budget: true, planning: true, tarieven: true }, { comprimeer: false });
+    const d = maakPdf(p, bereken(p, stam), { budget: true, planning: true, tarieven: true, facturatie: false, marge: false }, { comprimeer: false });
     expect(d.getNumberOfPages()).toBe(5);
     const t = tekstVan(d);
     expect(t).toContain('Honorarium per fase');
@@ -30,7 +30,7 @@ describe('PDF-export', () => {
 
   it('laat tarieven weg als dat is uitgezet', () => {
     const p = voorbeeld();
-    const d = maakPdf(p, bereken(p, stam), { budget: true, planning: false, tarieven: false }, { comprimeer: false });
+    const d = maakPdf(p, bereken(p, stam), { budget: true, planning: false, tarieven: false, facturatie: false, marge: false }, { comprimeer: false });
     const t = tekstVan(d);
     expect(t).not.toContain('Gemiddeld uurtarief');
     expect(t).not.toContain('Tarieven');
@@ -38,7 +38,18 @@ describe('PDF-export', () => {
 
   it('werkt voor een leeg project', () => {
     const p = nieuwProject();
-    const d = maakPdf(p, bereken(p, stam), { budget: true, planning: true, tarieven: true });
+    const d = maakPdf(p, bereken(p, stam), { budget: true, planning: true, tarieven: true, facturatie: true, marge: true });
     expect(d.getNumberOfPages()).toBeGreaterThan(0);
+  });
+
+  it('voegt facturatieschema en (alleen op verzoek) kostprijs en marge toe', () => {
+    const p = voorbeeld();
+    const r = bereken(p, stam);
+    const zonder = tekstVan(maakPdf(p, r, { budget: false, planning: false, tarieven: true, facturatie: true, marge: false }, { comprimeer: false }));
+    expect(zonder).toContain('Facturatieschema');
+    expect(zonder).not.toContain('Interne kosten');
+    const met = tekstVan(maakPdf(p, r, { budget: false, planning: false, tarieven: true, facturatie: true, marge: true }, { comprimeer: false }));
+    expect(met).toContain('Kostprijs en marge');
+    expect(met).toContain('INTERN');
   });
 });

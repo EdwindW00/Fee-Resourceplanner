@@ -87,7 +87,55 @@ export function TabBudget({ p, r }: TabProps) {
             </tr>
           </tbody>
         </table>
-        <p className="voetnoot">Termijnen per fase: gebruik de kolom ‘Totaal incl. opslag’ (of % × vaste prijs).</p>
+        <p className="voetnoot">
+          Termijnen: zie tab <a href={`#/p/${p.id}/facturatie`}>Facturatie</a> (op basis van de geplande uren, ook bij overlappende fases).
+        </p>
+      </div>
+
+      <div className="kaart">
+        <h2>
+          Kostprijs en marge <span className="pil">intern</span>
+        </h2>
+        <table className="tabel samenvatting">
+          <tbody>
+            <tr>
+              <td>Omzet: berekend incl. kantooropslag</td>
+              <td className="num">{fmtEuro2(b.totaal)}</td>
+            </tr>
+            <tr>
+              <td>Interne kosten (uren × kostprijs)</td>
+              <td className="num">{fmtEuro2(b.interneKosten)}</td>
+            </tr>
+            <tr className={b.marge < 0 ? 'st-fout' : ''}>
+              <td className="vet">Marge berekend</td>
+              <td className="num vet">
+                {fmtEuro2(b.marge)} <span className="sub">{fmtPct(b.margePct)}</span>
+              </td>
+            </tr>
+            <tr className={b.margeVastePrijs != null && b.margeVastePrijs < 0 ? 'st-fout' : ''}>
+              <td>Marge o.b.v. vaste prijs</td>
+              <td className="num">
+                {b.margeVastePrijs != null ? (
+                  <>
+                    {fmtEuro2(b.margeVastePrijs)} <span className="sub">{fmtPct(b.margePctVastePrijs)}</span>
+                  </>
+                ) : (
+                  '–'
+                )}
+              </td>
+            </tr>
+            <tr>
+              <td>Gemiddelde kostprijs per uur</td>
+              <td className="num">{fmtEuro2(b.gemKostprijs)}</td>
+            </tr>
+          </tbody>
+        </table>
+        {!b.kostprijsCompleet && (
+          <p className="melding st-let">
+            Niet alle rollen met uren hebben een kostprijs; de marge is daardoor te hoog. Vul de kostprijs in op tab{' '}
+            <a href={`#/p/${p.id}/team`}>Team</a> of onder <a href="#/beheer/tarieven">Beheer → Tarieven</a>.
+          </p>
+        )}
       </div>
 
       <div className="kaart breed">
@@ -112,7 +160,9 @@ export function TabBudget({ p, r }: TabProps) {
               {r.team.map((t, ti) => (
                 <tr key={t.lid.id}>
                   <td>{t.lid.rolNaam}</td>
-                  <td>{t.medewerker?.naam}</td>
+                  <td>
+                    {t.medewerker?.naam} {t.soort === 'Extern' && <span className="pil extern">Extern</span>}
+                  </td>
                   {actieveFases.map((fi) => (
                     <td key={fi} className="num">
                       {fmtUren(b.rolFaseUren[ti][fi], true)}
@@ -139,6 +189,93 @@ export function TabBudget({ p, r }: TabProps) {
             </tfoot>
           </table>
         </div>
+      </div>
+
+      <div className="kaart breed">
+        <h2>
+          Marge per fase en per rol <span className="pil">intern</span>
+        </h2>
+        <div className="scroll-x">
+          <table className="tabel">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Fase</th>
+                <th className="num">Uren</th>
+                <th className="num">Omzet incl. opslag</th>
+                <th className="num">Interne kosten</th>
+                <th className="num">Marge</th>
+                <th className="num">Marge %</th>
+              </tr>
+            </thead>
+            <tbody>
+              {b.perFase.map((x) => {
+                const fr = r.fases[x.faseIdx];
+                const [bg, fg] = faseKleur(x.faseIdx);
+                return (
+                  <tr key={fr.fase.id}>
+                    <td style={{ background: bg, color: fg, fontWeight: 700 }}>{fr.fase.code}</td>
+                    <td>{fr.fase.naam}</td>
+                    <td className="num">{fmtUren(x.uren)}</td>
+                    <td className="num">{fmtEuro(x.totaal)}</td>
+                    <td className="num">{fmtEuro(x.interneKosten)}</td>
+                    <td className={`num ${x.marge < 0 ? 'negatief' : ''}`}>{fmtEuro(x.marge)}</td>
+                    <td className={`num ${x.marge < 0 ? 'negatief' : ''}`}>{fmtPct(x.margePct)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={2}>Totaal</td>
+                <td className="num">{fmtUren(b.uren)}</td>
+                <td className="num">{fmtEuro(b.totaal)}</td>
+                <td className="num">{fmtEuro(b.interneKosten)}</td>
+                <td className="num">{fmtEuro(b.marge)}</td>
+                <td className="num">{fmtPct(b.margePct)}</td>
+              </tr>
+            </tfoot>
+          </table>
+          <table className="tabel">
+            <thead>
+              <tr>
+                <th>Rol</th>
+                <th>Medewerker</th>
+                <th className="num">Uren</th>
+                <th className="num">Tarief</th>
+                <th className="num">Kostprijs</th>
+                <th className="num">Omzet incl. opslag</th>
+                <th className="num">Interne kosten</th>
+                <th className="num">Marge</th>
+                <th className="num">Marge %</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.team
+                .filter((t) => t.urenTotaal > 0)
+                .map((t) => {
+                  const omzet = t.honorarium * (1 + p.kantooropslagPct);
+                  const marge = omzet - t.interneKosten;
+                  return (
+                    <tr key={t.lid.id}>
+                      <td>{t.lid.rolNaam}</td>
+                      <td>
+                        {t.medewerker?.naam} {t.soort === 'Extern' && <span className="pil extern">Extern</span>}
+                      </td>
+                      <td className="num">{fmtUren(t.urenTotaal)}</td>
+                      <td className="num">{fmtEuro(t.projecttarief)}</td>
+                      <td className="num">{t.kostprijs ? fmtEuro2(t.kostprijs) : <span className="let-tekst">ontbreekt</span>}</td>
+                      <td className="num">{fmtEuro(omzet)}</td>
+                      <td className="num">{fmtEuro(t.interneKosten)}</td>
+                      <td className={`num ${marge < 0 ? 'negatief' : ''}`}>{fmtEuro(marge)}</td>
+                      <td className={`num ${marge < 0 ? 'negatief' : ''}`}>{omzet ? fmtPct(marge / omzet) : ''}</td>
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
+        </div>
+        <p className="voetnoot">Marge = honorarium incl. kantooropslag − interne kosten. Interne kosten = geplande uren × interne kostprijs per jaar.</p>
       </div>
 
       {(['uren', 'bedrag'] as const).map((soort) => {

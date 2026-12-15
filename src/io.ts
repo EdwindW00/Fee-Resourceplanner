@@ -104,11 +104,13 @@ export async function importeerStamdataXlsx(bestand: File): Promise<ImportResult
       const functie = tekst(r['FUNCTIE']);
       if (!sleutel || !functie) continue;
       const tariefKop = Object.keys(r).find((k) => k.startsWith('TARIEF'));
+      const kostprijsKop = Object.keys(r).find((k) => k.includes('KOSTPRIJS'));
       tarieven.push({
         sleutel,
         level: tekst(r['LEVEL']),
         functie,
         tariefBasisjaar: tariefKop ? getal(r[tariefKop]) : null,
+        ...(kostprijsKop ? { kostprijsBasisjaar: getal(r[kostprijsKop]) } : {}),
         opmerking: tekst(r['OPMERKING']),
       });
     }
@@ -138,6 +140,11 @@ export async function importeerStamdataXlsx(bestand: File): Promise<ImportResult
         pacoMedewerkernr: tekst(r['PACO-MEDEWERKERNR']),
         email: tekst(r['E-MAIL']),
         actief: true,
+        // Optionele kolommen (niet in de template v1.1)
+        ...(norm(tekst(r['SOORT'])) === 'EXTERN' ? { soort: 'Extern' as const } : {}),
+        ...(tekst(r['BEDRIJF']) ? { bedrijf: tekst(r['BEDRIJF']) } : {}),
+        ...(getal(r['EIGEN TARIEF']) != null ? { tariefPerUur: getal(r['EIGEN TARIEF']) } : {}),
+        ...(Object.keys(r).some((k) => k.includes('KOSTPRIJS')) ? { kostprijsPerUur: getal(r[Object.keys(r).find((k) => k.includes('KOSTPRIJS'))!]) } : {}),
       });
     }
     res.medewerkers = medewerkers;
@@ -162,10 +169,36 @@ export async function importeerStamdataXlsx(bestand: File): Promise<ImportResult
   return res;
 }
 
+/**
+ * Vervangt de lijsten die in het bestand staan. Wat alleen in de app wordt bijgehouden blijft bewaard:
+ * de interne kostprijs per tariefgroep en per medewerker, eigen tarieven, soort/bedrijf, en externen
+ * die niet in het bestand staan.
+ */
 export function pasImportToe(stam: Stamdata, imp: ImportResultaat): Stamdata {
+  const oudTarief = new Map(stam.tarieven.map((t) => [norm(t.sleutel), t]));
+  const tarieven = imp.tarieven?.length
+    ? imp.tarieven.map((t) => (t.kostprijsBasisjaar === undefined ? { ...t, kostprijsBasisjaar: oudTarief.get(norm(t.sleutel))?.kostprijsBasisjaar ?? null } : t))
+    : stam.tarieven;
+  let medewerkers = stam.medewerkers;
+  if (imp.medewerkers?.length) {
+    const oud = new Map(stam.medewerkers.map((m) => [m.id, m]));
+    const nieuw = imp.medewerkers.map((m) => {
+      const o = oud.get(m.id);
+      if (!o) return m;
+      return {
+        ...m,
+        soort: m.soort ?? o.soort,
+        bedrijf: m.bedrijf ?? o.bedrijf,
+        tariefPerUur: m.tariefPerUur !== undefined ? m.tariefPerUur : o.tariefPerUur,
+        kostprijsPerUur: m.kostprijsPerUur !== undefined ? m.kostprijsPerUur : o.kostprijsPerUur,
+      };
+    });
+    const ids = new Set(nieuw.map((m) => m.id));
+    medewerkers = [...nieuw, ...stam.medewerkers.filter((m) => m.soort === 'Extern' && !ids.has(m.id))];
+  }
   return {
-    tarieven: imp.tarieven?.length ? imp.tarieven : stam.tarieven,
-    medewerkers: imp.medewerkers?.length ? imp.medewerkers : stam.medewerkers,
+    tarieven,
+    medewerkers,
     feestdagen: imp.feestdagen?.length ? imp.feestdagen : stam.feestdagen,
   };
 }

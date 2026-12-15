@@ -11,10 +11,11 @@ import { TabTeam } from './TabTeam';
 import { TabInzet } from './TabInzet';
 import { Gantt, Bezetting } from './Gantt';
 import { TabBudget } from './TabBudget';
+import { TabFacturatie } from './TabFacturatie';
 import { TabPaco } from './TabPaco';
 import { TabControles } from './TabControles';
 
-export type ProjectTab = 'project' | 'team' | 'inzet' | 'planning' | 'bezetting' | 'budget' | 'paco' | 'controles';
+export type ProjectTab = 'project' | 'team' | 'inzet' | 'planning' | 'bezetting' | 'budget' | 'facturatie' | 'paco' | 'controles';
 
 const TABS: { id: ProjectTab; label: string }[] = [
   { id: 'project', label: 'Project' },
@@ -23,6 +24,7 @@ const TABS: { id: ProjectTab; label: string }[] = [
   { id: 'planning', label: 'Planning' },
   { id: 'bezetting', label: 'Bezetting' },
   { id: 'budget', label: 'Budget' },
+  { id: 'facturatie', label: 'Facturatie' },
   { id: 'paco', label: 'PACO-export' },
   { id: 'controles', label: 'Controles' },
 ];
@@ -117,6 +119,11 @@ export function ProjectScherm({ project, stam, tab, focus, onWijzig }: { project
             <span>Incl. {fmtPct(project.kantooropslagPct)} kantooropslag</span>
             <b>{fmtEuro(r.budget.totaal)}</b>
           </div>
+          <div title="Honorarium incl. kantooropslag − interne kosten (uren × kostprijs). Alleen intern.">
+            <span>Marge</span>
+            <b className={r.budget.marge < 0 ? 'negatief' : ''}>{r.budget.interneKosten ? fmtPct(r.budget.margePct) : '–'}</b>
+            <small>{r.budget.interneKosten ? `${fmtEuro(r.budget.marge)}${r.budget.kostprijsCompleet ? '' : ' · kostprijs onvolledig'}` : 'geen kostprijs'}</small>
+          </div>
           <div>
             <span>Looptijd</span>
             <b>{r.weken.length ? `${r.weken.length} weken` : '–'}</b>
@@ -144,6 +151,7 @@ export function ProjectScherm({ project, stam, tab, focus, onWijzig }: { project
         {tab === 'planning' && <Gantt {...props} />}
         {tab === 'bezetting' && <Bezetting {...props} />}
         {tab === 'budget' && <TabBudget {...props} />}
+        {tab === 'facturatie' && <TabFacturatie {...props} />}
         {tab === 'paco' && <TabPaco {...props} />}
         {tab === 'controles' && <TabControles {...props} />}
       </div>

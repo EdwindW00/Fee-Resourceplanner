@@ -6,7 +6,7 @@ import type { PdfOpties } from '../pdf';
 import { Icoon } from './Icoon';
 
 const SLEUTEL = 'frp.pdfopties.v1';
-const STANDAARD: PdfOpties = { budget: true, planning: true, tarieven: true };
+const STANDAARD: PdfOpties = { budget: true, planning: true, tarieven: true, facturatie: true, marge: false };
 
 function laadOpties(): PdfOpties {
   try {
@@ -53,7 +53,7 @@ export function PdfKnop({ p, r }: { p: Project; r: Resultaat }) {
     try {
       const { maakPdf } = await import('../pdf');
       const doc = maakPdf(p, r, opties);
-      const delen = [veiligeNaam(p.naam), p.versie && veiligeNaam(p.versie), opties.tarieven ? '' : 'zonder tarieven'].filter(Boolean);
+      const delen = [veiligeNaam(p.naam), p.versie && veiligeNaam(p.versie), opties.tarieven ? '' : 'zonder tarieven', opties.marge ? 'INTERN' : ''].filter(Boolean);
       download(`${delen.join(' - ')}.pdf`, doc.output('arraybuffer'), 'application/pdf');
       setOpen(false);
     } catch (e) {
@@ -83,9 +83,11 @@ export function PdfKnop({ p, r }: { p: Project; r: Resultaat }) {
           <h3>PDF exporteren</h3>
           <p>A3 liggend, klaar om te printen of te mailen.</p>
           {vink('budget', 'Honorarium en budget', 'Samenvatting, honorarium per fase, vaste prijs, uren en honorarium per rol en per maand')}
+          {vink('facturatie', 'Facturatieschema', 'Termijnen per maand of kwartaal op basis van de uren (instelling op tab Facturatie)')}
           {vink('planning', 'Planning', 'Gantt per week, per 52 weken een pagina')}
           {vink('tarieven', 'Uurtarieven tonen', 'Uit voor een versie zonder tarieven per rol')}
-          <button className="primair groot" disabled={bezig || (!opties.budget && !opties.planning)} onClick={maak}>
+          {vink('marge', 'Kostprijs en marge (intern)', 'Alleen voor intern gebruik; de PDF krijgt ‘INTERN’ in de naam')}
+          <button className="primair groot" disabled={bezig || !(opties.budget || opties.planning || opties.facturatie || opties.marge)} onClick={maak}>
             <Icoon naam="download" /> {bezig ? 'Bezig…' : 'Download PDF'}
           </button>
         </div>

@@ -3,7 +3,7 @@
 
 import { dagNr, fmtMaandJaar, isGeldigeDatum, jmd, maandagVan } from './dates';
 import { excelRoundUp, roundStap, schoon } from './round';
-import type { Fase, Inzetregel, Medewerker, Project, Stamdata, Tarief, Teamlid } from './types';
+import type { Fase, Inzetregel, Medewerker, Project, Soort, Stamdata, Tarief, Teamlid } from './types';
 
 export type Ernst = 'fout' | 'waarschuwing' | 'info';
 export type Scherm = 'project' | 'team' | 'inzet' | 'bezetting' | 'budget' | 'paco';
@@ -42,6 +42,7 @@ export interface FaseResultaat {
   label: string;
   uren: number;
   honorarium: number;
+  interneKosten: number;
   perWeek: number[]; // index w-1
   status: string; // 'OK' of meldingstekst, '' bij lege rij
   ernst: Ernst | null;
@@ -59,10 +60,13 @@ export interface RegelResultaat {
   urenTotaal: number;
   gemPerWeek: number | null;
   tarief: number;
-  kosten: number;
+  kosten: number; // honorarium van de regel (uren × projecttarief)
+  interneKosten: number; // uren × interne kostprijs
   status: string;
   ernst: Ernst | null;
 }
+
+export type KostprijsBron = 'handmatig' | 'medewerker' | 'tariefgroep' | '';
 
 export interface TeamResultaat {
   lid: Teamlid;
@@ -75,8 +79,17 @@ export interface TeamResultaat {
   urenPerJaar: Record<number, number>;
   tariefPerJaar: Record<number, number>;
   projecttarief: number;
+  soort: Soort;
+  /** Herkomst van het basistarief: eigen tarief van de medewerker of de tariefsleutel. */
+  tariefBron: 'medewerker' | 'tariefgroep' | '';
+  kostprijsBron: KostprijsBron;
+  basisKostprijs: number; // in het basisjaar (of handmatig)
+  kostprijsPerJaar: Record<number, number>;
+  /** Gewogen gemiddelde interne kostprijs over de geplande uren (niet afgerond). */
+  kostprijs: number;
   urenTotaal: number;
   honorarium: number;
+  interneKosten: number;
   perWeek: number[];
   grens: number; // uren/week waarboven overbezetting
   wekenOver: number;
@@ -103,8 +116,20 @@ export interface PacoRegel {
   faseIdx: number;
 }
 
+export interface BudgetFase {
+  faseIdx: number;
+  uren: number;
+  honorarium: number;
+  pct: number | null;
+  opslag: number;
+  totaal: number;
+  interneKosten: number;
+  marge: number; // totaal incl. opslag − interne kosten
+  margePct: number | null;
+}
+
 export interface Budget {
-  perFase: { faseIdx: number; uren: number; honorarium: number; pct: number | null; opslag: number; totaal: number }[];
+  perFase: BudgetFase[];
   uren: number;
   honorarium: number;
   kantooropslag: number;
@@ -113,10 +138,21 @@ export interface Budget {
   verschil: number | null;
   gemTarief: number | null;
   gemTariefVastePrijs: number | null;
+  /** Interne kosten (uren × kostprijs) en marge t.o.v. het totaal incl. kantooropslag. */
+  interneKosten: number;
+  marge: number;
+  margePct: number | null;
+  margeVastePrijs: number | null;
+  margePctVastePrijs: number | null;
+  gemKostprijs: number | null;
+  /** false als er geplande uren zijn van een rol zonder kostprijs: de marge is dan te hoog. */
+  kostprijsCompleet: boolean;
   maanden: number[]; // maandsleutels in volgorde
   rolFaseUren: number[][]; // [teamIdx][faseIdx]
   rolMaandUren: number[][]; // [teamIdx][maandIdx]
   rolMaandBedrag: number[][];
+  /** Honorarium excl. opslag per fase per maand: [faseIdx][maandIdx]. Basis voor het facturatieschema. */
+  faseMaandBedrag: number[][];
 }
 
 export interface Resultaat {
@@ -182,6 +218,7 @@ export function bereken(p: Project, stam: Stamdata): Resultaat {
     label: fase.naam,
     uren: 0,
     honorarium: 0,
+    interneKosten: 0,
     perWeek: [],
     status: '',
     ernst: null,
@@ -259,6 +296,7 @@ export function bereken(p: Project, stam: Stamdata): Resultaat {
         gemPerWeek: null,
         tarief: 0,
         kosten: 0,
+        interneKosten: 0,
         status: '',
         ernst: null,
       },
@@ -344,7 +382,15 @@ export function bereken(p: Project, stam: Stamdata): Resultaat {
     const m = lid.medewerkerId ? medewerkerById.get(lid.medewerkerId) ?? null : null;
     const sleutel = m ? norm(m.tariefsleutel) : '';
     const tarief = sleutel && sleutel !== 'GEEN' ? tariefBySleutel.get(sleutel) : undefined;
-    const basistarief = pos(tarief?.tariefBasisjaar ?? 0);
+    const eigenTarief = pos(m?.tariefPerUur ?? 0);
+    const basistarief = eigenTarief > 0 ? eigenTarief : pos(tarief?.tariefBasisjaar ?? 0);
+    const tariefBron: TeamResultaat['tariefBron'] = eigenTarief > 0 ? 'medewerker' : basistarief > 0 ? 'tariefgroep' : '';
+    // Interne kostprijs: handmatig in het project (vast) > medewerker > tariefgroep (beide geïndexeerd zoals het tarief)
+    const kpHand = pos(lid.kostprijsHandmatig ?? 0);
+    const kpMedewerker = pos(m?.kostprijsPerUur ?? 0);
+    const kpGroep = pos(tarief?.kostprijsBasisjaar ?? 0);
+    const kostprijsBron: KostprijsBron = kpHand > 0 ? 'handmatig' : kpMedewerker > 0 ? 'medewerker' : kpGroep > 0 ? 'tariefgroep' : '';
+    const basisKostprijs = kpHand || kpMedewerker || kpGroep;
     const perWeek = new Array(nW).fill(0);
     for (const { rr } of werk) if (rr.actief && rr.teamIdx === i) for (let k = 0; k < nW; k++) perWeek[k] += rr.perWeek[k];
     for (let k = 0; k < nW; k++) perWeek[k] = schoon(perWeek[k]);
@@ -355,6 +401,12 @@ export function bereken(p: Project, stam: Stamdata): Resultaat {
     const tariefPerJaar: Record<number, number> = {};
     for (const y of jaren) tariefPerJaar[y] = basistarief * indexFactor(y);
     const urenTotaal = schoon(jaren.reduce((x, y) => x + (urenPerJaar[y] ?? 0), 0));
+    const kostprijsPerJaar: Record<number, number> = {};
+    for (const y of jaren) kostprijsPerJaar[y] = kostprijsBron === 'handmatig' ? basisKostprijs : basisKostprijs * indexFactor(y);
+    const kostprijs =
+      urenTotaal > 0
+        ? schoon(jaren.reduce((x, y) => x + (urenPerJaar[y] ?? 0) * kostprijsPerJaar[y], 0) / urenTotaal)
+        : schoon(kostprijsBron === 'handmatig' ? basisKostprijs : basisKostprijs * indexFactor(eersteJaar));
     let projecttarief = 0;
     if (pos(lid.tariefHandmatig) > 0) projecttarief = pos(lid.tariefHandmatig);
     else if (basistarief > 0) {
@@ -374,11 +426,15 @@ export function bereken(p: Project, stam: Stamdata): Resultaat {
     } else if (!lid.medewerkerId) [status, ernst] = ['Kies een medewerker', 'fout'];
     else if (!m) [status, ernst] = ['Medewerker niet in lijst Medewerkers', 'fout'];
     else if ((rolTelling.get(norm(lid.rolNaam)) ?? 0) > 1) [status, ernst] = ['Rol staat dubbel', 'fout'];
-    else if (basistarief === 0 && !(pos(lid.tariefHandmatig) > 0)) [status, ernst] = ['Geen extern tarief – vul tarief handmatig in', 'fout'];
+    else if (basistarief === 0 && !(pos(lid.tariefHandmatig) > 0))
+      [status, ernst] = [m.soort === 'Extern' ? 'Externe zonder tarief – vul het tarief in (Beheer of hier)' : 'Geen extern tarief – vul tarief handmatig in', 'fout'];
     else if (m.koppeling === 'Aanname') [status, ernst] = ['Let op: tariefniveau is een aanname', 'waarschuwing'];
     else status = 'OK';
     if (ernst) {
       meldingen.push({ ernst, tekst: `Team – ${lid.rolNaam || '(geen rol)'}: ${status}`, scherm: 'team', id: lid.id });
+    }
+    if (urenTotaal > 0 && kostprijs === 0 && !rolLeeg) {
+      meldingen.push({ ernst: 'waarschuwing', tekst: `Team – ${lid.rolNaam}: geen interne kostprijs, de marge is daardoor te hoog`, scherm: 'team', id: lid.id });
     }
     if (wekenOver > 0) {
       meldingen.push({
@@ -400,8 +456,15 @@ export function bereken(p: Project, stam: Stamdata): Resultaat {
       urenPerJaar,
       tariefPerJaar,
       projecttarief,
+      soort: m?.soort === 'Extern' ? 'Extern' : 'Intern',
+      tariefBron,
+      kostprijsBron,
+      basisKostprijs,
+      kostprijsPerJaar,
+      kostprijs,
       urenTotaal,
       honorarium: 0,
+      interneKosten: 0,
       perWeek,
       grens,
       wekenOver,
@@ -444,6 +507,7 @@ export function bereken(p: Project, stam: Stamdata): Resultaat {
     if (rr.actief) {
       rr.tarief = teamR[rr.teamIdx].projecttarief;
       rr.kosten = schoon(rr.urenTotaal * rr.tarief);
+      rr.interneKosten = schoon(rr.urenTotaal * teamR[rr.teamIdx].kostprijs);
       if (rr.weken) rr.gemPerWeek = Math.round((rr.urenTotaal / rr.weken) * 10) / 10;
     }
   }
@@ -456,7 +520,9 @@ export function bereken(p: Project, stam: Stamdata): Resultaat {
     const fr = fasesR[rr.faseIdx];
     fr.uren += rr.urenTotaal;
     fr.honorarium += rr.kosten;
+    fr.interneKosten += rr.interneKosten;
     teamR[rr.teamIdx].honorarium += rr.kosten;
+    teamR[rr.teamIdx].interneKosten += rr.interneKosten;
     for (let k = 0; k < nW; k++) {
       fr.perWeek[k] += rr.perWeek[k];
       totaalPerWeek[k] += rr.perWeek[k];
@@ -465,9 +531,13 @@ export function bereken(p: Project, stam: Stamdata): Resultaat {
   for (const fr of fasesR) {
     fr.uren = schoon(fr.uren);
     fr.honorarium = schoon(fr.honorarium);
+    fr.interneKosten = schoon(fr.interneKosten);
     fr.perWeek = fr.perWeek.map(schoon);
   }
-  for (const t of teamR) t.honorarium = schoon(t.honorarium);
+  for (const t of teamR) {
+    t.honorarium = schoon(t.honorarium);
+    t.interneKosten = schoon(t.interneKosten);
+  }
   for (let k = 0; k < nW; k++) totaalPerWeek[k] = schoon(totaalPerWeek[k]);
 
   const urenTotaal = schoon(werk.reduce((x, { rr }) => x + (rr.actief ? rr.urenTotaal : 0), 0));
@@ -486,6 +556,7 @@ export function bereken(p: Project, stam: Stamdata): Resultaat {
   const maandIdx = new Map(maanden.map((m, i) => [m, i]));
   const rolFaseUren = p.team.map(() => new Array(p.fases.length).fill(0));
   const rolMaandUren = p.team.map(() => new Array(maanden.length).fill(0));
+  const faseMaandBedrag = p.fases.map(() => new Array(maanden.length).fill(0));
   const pacoMap = new Map<string, number>(); // teamIdx|faseIdx|maandsleutel → uren
   for (const { rr } of werk) {
     if (!rr.actief) continue;
@@ -495,21 +566,30 @@ export function bereken(p: Project, stam: Stamdata): Resultaat {
       if (!u) continue;
       const ms = weken[k].maandsleutel;
       rolMaandUren[rr.teamIdx][maandIdx.get(ms)!] += u;
+      faseMaandBedrag[rr.faseIdx][maandIdx.get(ms)!] += u * rr.tarief;
       const key = `${rr.teamIdx}|${rr.faseIdx}|${ms}`;
       pacoMap.set(key, (pacoMap.get(key) ?? 0) + u);
     }
   }
   const rolMaandBedrag = rolMaandUren.map((rij, t) => rij.map((u) => schoon(u * teamR[t].projecttarief)));
 
+  const interneKosten = schoon(actieveFases.reduce((x, [f]) => x + f.interneKosten, 0));
+  const marge = schoon(totaal - interneKosten);
   const budget: Budget = {
-    perFase: actieveFases.map(([f, i]) => ({
-      faseIdx: i,
-      uren: f.uren,
-      honorarium: f.honorarium,
-      pct: honorarium ? f.honorarium / honorarium : null,
-      opslag: schoon(f.honorarium * opslagPct),
-      totaal: schoon(f.honorarium * (1 + opslagPct)),
-    })),
+    perFase: actieveFases.map(([f, i]) => {
+      const tot = schoon(f.honorarium * (1 + opslagPct));
+      return {
+        faseIdx: i,
+        uren: f.uren,
+        honorarium: f.honorarium,
+        pct: honorarium ? f.honorarium / honorarium : null,
+        opslag: schoon(f.honorarium * opslagPct),
+        totaal: tot,
+        interneKosten: f.interneKosten,
+        marge: schoon(tot - f.interneKosten),
+        margePct: tot ? (tot - f.interneKosten) / tot : null,
+      };
+    }),
     uren: budgetUren,
     honorarium,
     kantooropslag,
@@ -518,10 +598,18 @@ export function bereken(p: Project, stam: Stamdata): Resultaat {
     verschil: vastePrijs != null ? schoon(vastePrijs - totaal) : null,
     gemTarief: budgetUren ? honorarium / budgetUren : null,
     gemTariefVastePrijs: vastePrijs != null && budgetUren ? vastePrijs / budgetUren : null,
+    interneKosten,
+    marge,
+    margePct: totaal ? marge / totaal : null,
+    margeVastePrijs: vastePrijs != null ? schoon(vastePrijs - interneKosten) : null,
+    margePctVastePrijs: vastePrijs != null ? (vastePrijs - interneKosten) / vastePrijs : null,
+    gemKostprijs: budgetUren ? interneKosten / budgetUren : null,
+    kostprijsCompleet: !teamR.some((t) => t.urenTotaal > 0 && t.kostprijs === 0),
     maanden,
     rolFaseUren: rolFaseUren.map((r) => r.map(schoon)),
     rolMaandUren: rolMaandUren.map((r) => r.map(schoon)),
     rolMaandBedrag,
+    faseMaandBedrag: faseMaandBedrag.map((r) => r.map(schoon)),
   };
 
   // ---- 6.8 PACO-export ----

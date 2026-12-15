@@ -4,6 +4,9 @@ export type Koppeling = 'Bevestigd' | 'Aanname' | 'Plaatshouder';
 export type Methode = 'TOTAAL' | 'PER_WEEK' | 'DAGEN_PER_WEEK';
 export type Profiel = 'GELIJK' | 'OPLOPEND' | 'AFLOPEND';
 export type Afronding = 1 | 0.5 | 0.25;
+export type Soort = 'Intern' | 'Extern';
+export type FactuurInterval = 'MAAND' | 'KWARTAAL';
+export type FactuurGrondslag = 'BEREKEND' | 'VASTE_PRIJS';
 
 export interface Medewerker {
   id: string;
@@ -18,6 +21,14 @@ export interface Medewerker {
   onderbouwing?: string;
   pacoMedewerkernr?: string;
   actief: boolean;
+  /** Intern (eigen personeel, standaard) of Extern (ingehuurd). */
+  soort?: Soort;
+  /** Bedrijf van een externe. */
+  bedrijf?: string;
+  /** Eigen verkooptarief €/uur in het basisjaar; gaat vóór de tariefsleutel (vooral voor externen). */
+  tariefPerUur?: number | null;
+  /** Eigen interne kostprijs (bij externen: inkoopprijs) €/uur in het basisjaar; gaat vóór de tariefsleutel. */
+  kostprijsPerUur?: number | null;
 }
 
 export interface Tarief {
@@ -25,6 +36,7 @@ export interface Tarief {
   level?: string;
   functie: string;
   tariefBasisjaar: number | null; // € per uur in het basisjaar
+  kostprijsBasisjaar?: number | null; // interne kostprijs € per uur in het basisjaar
   basisjaar?: number;
   opmerking?: string;
 }
@@ -55,6 +67,8 @@ export interface Teamlid {
   rolNaam: string;
   medewerkerId: string | null;
   tariefHandmatig?: number | null;
+  /** Interne kostprijs €/uur voor dit project; gaat vóór medewerker en tariefsleutel, wordt niet geïndexeerd. */
+  kostprijsHandmatig?: number | null;
   beschikbaarUrenPerWeek?: number | null;
 }
 
@@ -100,4 +114,5 @@ export interface Project {
   team: Teamlid[];
   inzet: Inzetregel[];
   kalenderAfwijkingen: KalenderAfwijking[];
+  facturatie?: { interval: FactuurInterval; grondslag: FactuurGrondslag };
 }

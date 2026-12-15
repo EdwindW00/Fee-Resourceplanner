@@ -4,6 +4,7 @@
 import { jsPDF } from 'jspdf';
 import { autoTable, type CellHookData, type RowInput } from 'jspdf-autotable';
 import type { Resultaat } from './core/calc';
+import { facturatieschema } from './core/facturatie';
 import { dagNr, fmtDatum, isGeldigeDatum, MAANDEN_KORT } from './core/dates';
 import type { Project } from './core/types';
 import { fmtEuro, fmtEuro2, fmtPct, fmtUren } from './ui/format';
@@ -14,6 +15,10 @@ export interface PdfOpties {
   planning: boolean;
   /** Uurtarieven tonen (uitzetten voor een klantversie, spec §15 punt 4). */
   tarieven: boolean;
+  /** Facturatieschema (termijnen op basis van de uren). */
+  facturatie: boolean;
+  /** Interne kostprijs en marge: alleen voor intern gebruik, standaard uit. */
+  marge: boolean;
 }
 
 type RGB = [number, number, number];
@@ -65,6 +70,11 @@ export function maakPdf(p: Project, r: Resultaat, opties: PdfOpties, extra: { nu
     eerstePagina = false;
     kopteksten[doc.getNumberOfPages()] = titel;
   };
+  /** Voor pagina's die autoTable zelf toevoegt: zelfde titel als de vorige pagina. */
+  const vervolgTitel = (titel: string) => {
+    const n = doc.getNumberOfPages();
+    if (kopteksten[n] == null) kopteksten[n] = `${titel} (vervolg)`;
+  };
 
   if (opties.budget) {
     nieuwePagina('Honorarium');
@@ -73,6 +83,14 @@ export function maakPdf(p: Project, r: Resultaat, opties: PdfOpties, extra: { nu
     paginaRolFase(doc, p, r, opties);
     nieuwePagina('Uren en honorarium per maand');
     paginaMaanden(doc, p, r, opties, nieuwePagina);
+  }
+  if (opties.marge) {
+    nieuwePagina('Kostprijs en marge – intern');
+    paginaMarge(doc, p, r, vervolgTitel);
+  }
+  if (opties.facturatie) {
+    nieuwePagina('Facturatieschema');
+    paginaFacturatie(doc, p, r, vervolgTitel);
   }
   if (opties.planning) {
     planning(doc, p, r, nieuwePagina);
@@ -359,8 +377,8 @@ function paginaRolFase(doc: jsPDF, p: Project, r: Resultaat, opties: PdfOpties) 
       const ti = r.team.indexOf(t);
       return [
         t.lid.rolNaam,
-        t.medewerker?.naam ?? '',
-        t.functie,
+        `${t.medewerker?.naam ?? ''}${t.soort === 'Extern' ? ' (extern)' : ''}`,
+        t.soort === 'Extern' ? t.medewerker?.bedrijf || t.functie : t.functie,
         ...(opties.tarieven ? [t.projecttarief ? fmtEuro(t.projecttarief) : ''] : []),
         ...fases.map((fi) => fmtUren(b.rolFaseUren[ti][fi], true)),
         fmtUren(t.urenTotaal, true),
@@ -654,4 +672,187 @@ function planning(doc: jsPDF, p: Project, r: Resultaat, nieuwePagina: (t: string
       tekst(doc, 'Oranje weeknummer = week met feestdag of minder beschikbaarheid', x0 + 45, ly, 7, GRIJS);
     }
   }
+}
+
+// ---------------------------------------------------------------- kostprijs en marge
+
+function paginaMarge(doc: jsPDF, p: Project, r: Resultaat, vervolg: (t: string) => void) {
+  const b = r.budget;
+  let y = 38;
+  tekst(doc, 'Kostprijs en marge', M, y, 20, NAVY, { stijl: 'bold' });
+  tekst(doc, 'INTERN – niet voor de opdrachtgever', M, y + 7, 9, hex('#9c0006'), { stijl: 'bold' });
+  y += 16;
+  const cijfers: [string, string, string?][] = [
+    ['Omzet incl. kantooropslag', fmtEuro2(b.totaal)],
+    ['Interne kosten', fmtEuro2(b.interneKosten), b.gemKostprijs != null ? `gem. ${fmtEuro2(b.gemKostprijs)} per uur` : ''],
+    ['Marge berekend', fmtEuro2(b.marge), fmtPct(b.margePct)],
+  ];
+  if (b.margeVastePrijs != null) cijfers.push(['Marge o.b.v. vaste prijs', fmtEuro2(b.margeVastePrijs), fmtPct(b.margePctVastePrijs)]);
+  const cw = (B - 2 * M) / 4;
+  lijn(doc, M, y, B - M, y);
+  cijfers.forEach(([k, v, sub], i) => {
+    const x = M + i * cw;
+    if (i > 0) lijn(doc, x - 3, y + 2, x - 3, y + 17);
+    tekst(doc, k, x, y + 5, 8.5, GRIJS);
+    tekst(doc, v, x, y + 12.5, 17, i >= 2 ? NAVY : TEKST, { stijl: 'bold' });
+    if (sub) tekst(doc, sub, x, y + 16.8, 7.5, GRIJS_LICHT);
+  });
+  y += 22;
+  lijn(doc, M, y, B - M, y);
+  if (!b.kostprijsCompleet) {
+    tekst(doc, 'Let op: niet alle rollen met uren hebben een kostprijs; de marge is daardoor te hoog.', M, y + 6, 9, hex('#9c5700'), { stijl: 'bold' });
+    y += 6;
+  }
+  y += 12;
+
+  sectietitel(doc, 'Marge per fase', y);
+  autoTable(
+    doc,
+    tabelStijl(y + 3, {
+      tableWidth: 220,
+      head: [['Code', 'Fase', 'Uren', 'Omzet incl. opslag', 'Interne kosten', 'Marge', 'Marge %']],
+      body: b.perFase.map((x) => [r.fases[x.faseIdx].fase.code, r.fases[x.faseIdx].fase.naam, fmtUren(x.uren), fmtEuro(x.totaal), fmtEuro(x.interneKosten), fmtEuro(x.marge), fmtPct(x.margePct)]),
+      foot: [['', 'Totaal', fmtUren(b.uren), fmtEuro(b.totaal), fmtEuro(b.interneKosten), fmtEuro(b.marge), fmtPct(b.margePct)]],
+      columnStyles: { 0: { cellWidth: 16, fontStyle: 'bold', halign: 'center' }, 1: { cellWidth: 56 } },
+      didParseCell: (d: CellHookData) => {
+        if (d.column.index >= 2) d.cell.styles.halign = 'right';
+        if (d.section === 'body' && d.column.index === 0) {
+          const [bg, fg] = faseRGB(b.perFase[d.row.index].faseIdx);
+          d.cell.styles.fillColor = bg;
+          d.cell.styles.textColor = fg;
+        }
+      },
+      didDrawPage: () => vervolg('Kostprijs en marge – intern'),
+    }),
+  );
+  y = naTabel(doc) + 12;
+
+  const rollen = r.team.filter((t) => t.urenTotaal > 0);
+  sectietitel(doc, 'Marge per rol', y);
+  autoTable(
+    doc,
+    tabelStijl(y + 3, {
+      head: [['Rol', 'Medewerker', 'Uren', 'Tarief', 'Kostprijs', 'Herkomst kostprijs', 'Omzet incl. opslag', 'Interne kosten', 'Marge', 'Marge %']],
+      body: rollen.map((t) => {
+        const omzet = t.honorarium * (1 + p.kantooropslagPct);
+        const marge = omzet - t.interneKosten;
+        return [
+          t.lid.rolNaam,
+          `${t.medewerker?.naam ?? ''}${t.soort === 'Extern' ? ` (extern${t.medewerker?.bedrijf ? `, ${t.medewerker.bedrijf}` : ''})` : ''}`,
+          fmtUren(t.urenTotaal),
+          fmtEuro(t.projecttarief),
+          t.kostprijs ? fmtEuro2(t.kostprijs) : 'ontbreekt',
+          { handmatig: 'handmatig (project)', medewerker: 'medewerker', tariefgroep: 'tariefgroep', '': '' }[t.kostprijsBron],
+          fmtEuro(omzet),
+          fmtEuro(t.interneKosten),
+          fmtEuro(marge),
+          omzet ? fmtPct(marge / omzet) : '',
+        ];
+      }),
+      columnStyles: { 0: { cellWidth: 50 }, 1: { cellWidth: 70 }, 5: { halign: 'left' } },
+      didParseCell: (d: CellHookData) => {
+        if (d.column.index >= 2 && d.column.index !== 5) d.cell.styles.halign = 'right';
+      },
+      didDrawPage: () => vervolg('Kostprijs en marge – intern'),
+    }),
+  );
+  y = naTabel(doc) + 6;
+  tekst(doc, 'Marge = honorarium incl. kantooropslag − interne kosten. Interne kosten = geplande uren × interne kostprijs per jaar (geïndexeerd, behalve een handmatige kostprijs).', M, y, 7.5, GRIJS_LICHT);
+}
+
+// ---------------------------------------------------------------- facturatieschema
+
+function paginaFacturatie(doc: jsPDF, p: Project, r: Resultaat, vervolg: (t: string) => void) {
+  const f = facturatieschema(p, r);
+  let y = 38;
+  y = sectietitel(doc, 'Facturatieschema', y);
+  if (!f.termijnen.length) {
+    tekst(doc, 'Nog geen geplande uren met een tarief.', M, y + 4, 10, GRIJS_LICHT);
+    return;
+  }
+  const uitleg = [
+    f.interval === 'MAAND' ? 'Per maand' : 'Per kwartaal',
+    f.grondslag === 'VASTE_PRIJS' ? `op basis van de vaste prijs (${fmtEuro2(f.totaal)})` : `op basis van het berekende totaal incl. kantooropslag (${fmtEuro2(f.totaal)})`,
+    `${f.termijnen.length} termijnen`,
+    f.overlapTermijnen ? `${f.overlapTermijnen} met overlap van fases` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  tekst(doc, uitleg, M, y + 3, 9, GRIJS);
+  tekst(
+    doc,
+    'Elke fase wordt gefactureerd naar rato van het honorarium van de geplande uren in de periode; bij overlap bevat een termijn het deel van elke lopende fase. Factuurdatum = laatste dag van de periode.',
+    M,
+    y + 8,
+    7.5,
+    GRIJS_LICHT,
+  );
+  y += 14;
+
+  // Gestapelde staven per termijn
+  const ch = 46;
+  const n = f.termijnen.length;
+  const pw = B - 2 * M;
+  const max = Math.max(...f.termijnen.map((t) => t.totaal));
+  const kol = pw / n;
+  const bw = Math.min(kol * 0.72, 14);
+  lijn(doc, M, y + ch, M + pw, y + ch, [195, 203, 214], 0.3);
+  for (let g = 1; g <= 3; g++) lijn(doc, M, y + ch - (ch * g) / 3, M + pw, y + ch - (ch * g) / 3, [236, 239, 243], 0.2);
+  tekst(doc, fmtEuro(max), M, y - 1.5, 6.5, GRIJS_LICHT);
+  f.termijnen.forEach((t, i) => {
+    const x = M + i * kol + (kol - bw) / 2;
+    let top = y + ch;
+    f.faseIdx.forEach((fi, k) => {
+      const v = t.perFase[k];
+      if (v <= 0) return;
+      const h = (v / max) * ch;
+      vak(doc, x, top - h, bw, Math.max(h - 0.3, 0.2), faseRGB(fi)[0]);
+      top -= h;
+    });
+    const label = f.interval === 'KWARTAAL' ? t.label.replace(/ \(.*\)/, '') : i === 0 || t.sleutel % 100 === 1 ? t.label : t.label.slice(0, 3);
+    if (kol > 6 || i % 2 === 0) tekst(doc, label, x + bw / 2, y + ch + 4, 6.5, GRIJS_LICHT, { uitlijn: 'center' });
+  });
+  // Legenda
+  let lx = M;
+  const ly = y + ch + 10;
+  for (const fi of f.faseIdx) {
+    vak(doc, lx, ly - 2.6, 3.2, 3.2, faseRGB(fi)[0]);
+    const s = `${r.fases[fi].fase.code}  ${r.fases[fi].fase.naam}`;
+    tekst(doc, s, lx + 4.6, ly, 7.5, TEKST);
+    doc.setFontSize(7.5);
+    lx += 4.6 + doc.getTextWidth(s) + 8;
+  }
+  y = ly + 7;
+
+  const codes = f.faseIdx.map((fi) => r.fases[fi].fase.code);
+  autoTable(
+    doc,
+    tabelStijl(y, {
+      head: [['#', 'Periode', 'Factuurdatum', ...codes, 'Totaal excl. btw', 'Cumulatief', '%']],
+      body: f.termijnen.map((t) => [
+        String(t.nr),
+        t.label + (t.fases.length > 1 ? '  · overlap' : ''),
+        fmtDatum(t.factuurdatum),
+        ...t.perFase.map((x) => (x ? fmtEuro2(x) : '')),
+        fmtEuro2(t.totaal),
+        fmtEuro2(t.cumulatief),
+        fmtPct(t.pctCumulatief),
+      ]),
+      foot: [['', 'Totaal', '', ...f.faseTotaal.map(fmtEuro2), fmtEuro2(f.totaal), '', '']],
+      styles: { font: 'helvetica', fontSize: 8.5, textColor: TEKST, cellPadding: { top: 1.4, bottom: 1.4, left: 2, right: 2 }, lineColor: LIJN, lineWidth: { bottom: 0.15 } as never, overflow: 'ellipsize', valign: 'middle' },
+      columnStyles: { 0: { cellWidth: 9 }, 1: { cellWidth: 46 }, 2: { cellWidth: 24 } },
+      didParseCell: (d: CellHookData) => {
+        const k = d.column.index - 3;
+        if (d.column.index === 0 || d.column.index >= 3) d.cell.styles.halign = 'right';
+        if (d.section === 'head' && k >= 0 && k < codes.length) {
+          const [bg, fg] = faseRGB(f.faseIdx[k]);
+          d.cell.styles.fillColor = bg;
+          d.cell.styles.textColor = fg;
+          d.cell.styles.halign = 'center';
+        }
+        if (d.section === 'body' && d.column.index === 3 + codes.length) d.cell.styles.fontStyle = 'bold';
+      },
+      didDrawPage: () => vervolg('Facturatieschema'),
+    }),
+  );
 }
