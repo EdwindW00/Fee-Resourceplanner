@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { dagNr, isGeldigeDatum } from '../core/dates';
 import { nlFeestdagen } from '../core/feestdagen';
 import { nieuwId } from '../core/model';
-import type { Koppeling, Medewerker, Project, Stamdata } from '../core/types';
+import type { Koppeling, Medewerker, Project, Soort, Stamdata } from '../core/types';
 import { importeerStamdataXlsx, pasImportToe, type ImportResultaat } from '../io';
 import { standaardStamdata } from '../store';
 import { Datum, Getal, Keuze, Tekst } from './inputs';
@@ -15,6 +15,11 @@ interface Props {
   setStam: (f: (s: Stamdata) => Stamdata) => void;
   projecten: Project[];
 }
+
+const SOORTEN: { waarde: Soort; label: string }[] = [
+  { waarde: 'Intern', label: 'Intern' },
+  { waarde: 'Extern', label: 'Extern' },
+];
 
 const KOPPELINGEN: { waarde: Koppeling; label: string }[] = [
   { waarde: 'Bevestigd', label: 'Bevestigd' },
@@ -120,41 +125,69 @@ export function Beheer({ tab, stam, setStam, projecten }: Props) {
 
 function Medewerkers({ stam, setStam, projecten }: Omit<Props, 'tab'>) {
   const [zoek, setZoek] = useState('');
+  const [filter, setFilter] = useState<'alle' | Soort>('alle');
   const gebruikt = useMemo(() => {
     const m = new Map<string, number>();
     for (const p of projecten) for (const t of p.team) if (t.medewerkerId) m.set(t.medewerkerId, (m.get(t.medewerkerId) ?? 0) + 1);
     return m;
   }, [projecten]);
   const sleutels = stam.tarieven.map((t) => ({ waarde: t.sleutel, label: t.sleutel }));
+  const tariefVan = (sl: string) => stam.tarieven.find((t) => t.sleutel === sl);
   const zet = (id: string, f: (m: Medewerker) => void) =>
     setStam((s) => ({ ...s, medewerkers: s.medewerkers.map((m) => (m.id === id ? (() => { const c = { ...m }; f(c); return c; })() : m)) }));
   const z = zoek.trim().toLowerCase();
-  const lijst = stam.medewerkers.filter((m) => !z || [m.naam, m.functie, m.tariefsleutel, m.team, m.vestiging].some((v) => (v ?? '').toLowerCase().includes(z)));
+  const aantalExtern = stam.medewerkers.filter((m) => m.soort === 'Extern').length;
+  const lijst = stam.medewerkers
+    .filter((m) => filter === 'alle' || (m.soort ?? 'Intern') === filter)
+    .filter((m) => !z || [m.naam, m.functie, m.tariefsleutel, m.team, m.vestiging, m.bedrijf].some((v) => (v ?? '').toLowerCase().includes(z)));
+  const nieuw = (soort: Soort) =>
+    setStam((s) => ({
+      ...s,
+      medewerkers: [...s.medewerkers, { id: nieuwId(), naam: '', functie: soort === 'Extern' ? 'Extern' : '', tariefsleutel: 'GEEN', koppeling: 'Bevestigd', actief: true, soort }],
+    }));
 
   return (
     <div className="kaart breed">
       <div className="werkbalk">
         <input className="zoek" placeholder="Zoeken" value={zoek} onChange={(e) => setZoek(e.target.value)} />
-        <button
-          onClick={() =>
-            setStam((s) => ({ ...s, medewerkers: [...s.medewerkers, { id: nieuwId(), naam: '', functie: '', tariefsleutel: 'GEEN', koppeling: 'Bevestigd', actief: true }] }))
-          }
-        >
-          + Medewerker
-        </button>
+        <div className="segment" role="group" aria-label="Filter op soort">
+          {(
+            [
+              ['alle', `Alle (${stam.medewerkers.length})`],
+              ['Intern', `Intern (${stam.medewerkers.length - aantalExtern})`],
+              ['Extern', `Extern (${aantalExtern})`],
+            ] as const
+          ).map(([w, l]) => (
+            <button key={w} className={filter === w ? 'aan' : ''} onClick={() => setFilter(w)}>
+              {l}
+            </button>
+          ))}
+        </div>
+        <span className="vul" />
+        <button onClick={() => nieuw('Intern')}>+ Medewerker</button>
+        <button onClick={() => nieuw('Extern')}>+ Externe</button>
       </div>
+      <p className="uitleg">
+        Externen plan je in zoals eigen personeel: koppel ze in een project aan een rol. Geef een externe een <b>eigen tarief</b> (verkoop) en een{' '}
+        <b>kostprijs</b> (inkoop). Eigen tarief en kostprijs gaan vóór de tariefsleutel en worden net als tarieven geïndexeerd vanaf het basisjaar van
+        het project.
+      </p>
       <div className="scroll-x">
         <table className="tabel invoertabel">
           <thead>
             <tr>
-              <th>Naam</th>
-              <th>Functie</th>
-              <th>Business line</th>
+              <th style={{ minWidth: 190 }}>Naam</th>
+              <th style={{ minWidth: 104 }}>Soort</th>
+              <th style={{ minWidth: 170 }}>Bedrijf</th>
+              <th style={{ minWidth: 170 }}>Functie</th>
+              <th style={{ minWidth: 120 }}>Business line</th>
               <th>Team</th>
               <th>Vestiging</th>
               <th>Tariefsleutel</th>
-              <th>Koppeling</th>
-              <th>Onderbouwing</th>
+              <th>Eigen tarief (€/u)</th>
+              <th>Kostprijs (€/u)</th>
+              <th style={{ minWidth: 130 }}>Koppeling</th>
+              <th style={{ minWidth: 160 }}>Onderbouwing</th>
               <th>PACO-nr</th>
               <th>Actief</th>
               <th>In projecten</th>
@@ -166,6 +199,12 @@ function Medewerkers({ stam, setStam, projecten }: Omit<Props, 'tab'>) {
               <tr key={m.id}>
                 <td>
                   <Tekst className="breed" waarde={m.naam} onWijzig={(v) => zet(m.id, (x) => void (x.naam = v))} />
+                </td>
+                <td>
+                  <Keuze waarde={m.soort ?? 'Intern'} opties={SOORTEN} onWijzig={(v) => zet(m.id, (x) => void (x.soort = v ?? 'Intern'))} />
+                </td>
+                <td>
+                  <Tekst waarde={m.bedrijf} placeholder={m.soort === 'Extern' ? 'Bedrijf' : ''} onWijzig={(v) => zet(m.id, (x) => void (x.bedrijf = v))} />
                 </td>
                 <td>
                   <Tekst waarde={m.functie} onWijzig={(v) => zet(m.id, (x) => void (x.functie = v))} />
@@ -181,6 +220,24 @@ function Medewerkers({ stam, setStam, projecten }: Omit<Props, 'tab'>) {
                 </td>
                 <td>
                   <Keuze waarde={m.tariefsleutel} opties={sleutels} onWijzig={(v) => zet(m.id, (x) => void (x.tariefsleutel = v ?? 'GEEN'))} />
+                </td>
+                <td>
+                  <Getal
+                    className="smal"
+                    waarde={m.tariefPerUur}
+                    placeholder={tariefVan(m.tariefsleutel)?.tariefBasisjaar != null ? String(tariefVan(m.tariefsleutel)!.tariefBasisjaar) : ''}
+                    title="Leeg = tarief van de tariefsleutel"
+                    onWijzig={(v) => zet(m.id, (x) => void (x.tariefPerUur = v))}
+                  />
+                </td>
+                <td>
+                  <Getal
+                    className="smal"
+                    waarde={m.kostprijsPerUur}
+                    placeholder={tariefVan(m.tariefsleutel)?.kostprijsBasisjaar != null ? String(tariefVan(m.tariefsleutel)!.kostprijsBasisjaar) : ''}
+                    title="Leeg = kostprijs van de tariefsleutel"
+                    onWijzig={(v) => zet(m.id, (x) => void (x.kostprijsPerUur = v))}
+                  />
                 </td>
                 <td className={m.koppeling === 'Aanname' ? 'st-let' : ''}>
                   <Keuze waarde={m.koppeling} opties={KOPPELINGEN} onWijzig={(v) => zet(m.id, (x) => void (x.koppeling = v ?? 'Bevestigd'))} />
@@ -219,7 +276,11 @@ function Tarieven({ stam, setStam }: Pick<Props, 'stam' | 'setStam'>) {
     setStam((s) => ({ ...s, tarieven: s.tarieven.map((t, j) => (j === i ? (() => { const c = { ...t }; f(c); return c; })() : t)) }));
   return (
     <div className="kaart breed">
-      <p className="uitleg">Tarieven in het basisjaar (excl. kantooropslag). Sleutel ‘GEEN’ = geen extern tarief; dan is een handmatig tarief in Team nodig.</p>
+      <p className="uitleg">
+        Tarieven en interne kostprijs in het basisjaar (excl. kantooropslag). Sleutel ‘GEEN’ = geen extern tarief; dan is een eigen tarief bij de
+        medewerker of een handmatig tarief in Team nodig. De <b>interne kostprijs</b> is alleen voor intern gebruik (marge op tab Budget) en komt niet in
+        de PDF, tenzij je dat bij het exporteren aanzet.
+      </p>
       <table className="tabel invoertabel">
         <thead>
           <tr>
@@ -227,6 +288,7 @@ function Tarieven({ stam, setStam }: Pick<Props, 'stam' | 'setStam'>) {
             <th>Level</th>
             <th>Functie</th>
             <th>Tarief basisjaar (€/uur)</th>
+            <th>Interne kostprijs (€/uur)</th>
             <th>Opmerking</th>
             <th />
           </tr>
@@ -245,6 +307,9 @@ function Tarieven({ stam, setStam }: Pick<Props, 'stam' | 'setStam'>) {
               </td>
               <td>
                 <Getal className="smal" waarde={t.tariefBasisjaar} onWijzig={(v) => zet(i, (x) => void (x.tariefBasisjaar = v))} />
+              </td>
+              <td>
+                <Getal className="smal" waarde={t.kostprijsBasisjaar} onWijzig={(v) => zet(i, (x) => void (x.kostprijsBasisjaar = v))} />
               </td>
               <td>
                 <Tekst className="breed" waarde={t.opmerking} onWijzig={(v) => zet(i, (x) => void (x.opmerking = v))} />

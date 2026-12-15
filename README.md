@@ -44,6 +44,9 @@ alleen in de browser van wie ze importeert.
 | Autosave (browser) en project-back-up als JSON (export/import) | ✔ |
 | Login (SSO), database, delen, versiegeschiedenis, offerte bevriezen | ✘ volgt (§11 fase 3) |
 | PDF-export (§9): honorarium/budget (alle onderdelen van tab Budget) + planning (Gantt), A3 liggend, uurtarieven aan/uit | ✔ `src/pdf.ts` |
+| Interne kostprijs (per tariefgroep, per medewerker of per rol in een project) en marge per fase, rol en project | ✔ |
+| Externen: inplannen als eigen personeel, met eigen tarief en inkoopprijs | ✔ |
+| Facturatieschema per maand/kwartaal op basis van de uren (overlap van fases per fase verrekend), CSV en PDF | ✔ `src/core/facturatie.ts` |
 | Planning exporteren naar XLSX | ✘ volgt (§11 fase 4) |
 | Import van een ingevulde Excel-planning (Project/Team/Inzet) | ✘ volgt (§11 fase 5) |
 
@@ -62,9 +65,33 @@ alleen in de browser van wie ze importeert.
 - **Projecttarief zonder uren:** het tarief van het ISO-jaar van week 1, naar boven afgerond (§6.5).
 - **Bezetting:** de grens is *Beschikbaar u/week* of anders 5 × uren per dag, zoals in de Excel; de
   grens houdt (net als in de Excel) geen rekening met feestdagen.
+- **Kostprijs en indexatie:** een kostprijs uit Beheer (tariefgroep of medewerker) wordt per jaar geïndexeerd met
+  hetzelfde percentage als de tarieven; een handmatige kostprijs in het project niet. Een eigen tarief van een
+  externe wordt net als andere tarieven geïndexeerd en naar boven afgerond.
+- **Marge** is berekend op het honorarium *incl.* kantooropslag (de omzet), en t.o.v. de vaste prijs als die is
+  ingevuld.
+- **Externen in PACO:** uren van externen staan in de PACO-export zoals die van eigen medewerkers.
 - **Acceptatietest §12.1 (Politie Zwolle):** het bestand `… voorbeeld Politie Zwolle.xlsx` zit niet in de
   repo. De fasestructuur en de projecttarieven zijn getest; de volledige uitkomst (1.734 uur, € 289.198,
   78 PACO-regels) nog niet, omdat de inzetregels ontbreken.
+
+## Kostprijs, marge en externen
+
+- **Interne kostprijs** (€/uur) vul je in onder *Beheer → Tarieven* (per tariefgroep) of *Beheer → Medewerkers*
+  (per persoon). In een project kan het per rol worden overschreven op tab *Team* (*Kostprijs handmatig*).
+  Volgorde: handmatig in het project → medewerker → tariefgroep.
+- **Marge** = honorarium incl. kantooropslag − interne kosten (uren × kostprijs). Te zien in de projectkop,
+  op tab *Team* (per rol) en op tab *Budget* (per fase en per rol, ook t.o.v. de vaste prijs).
+- **Externen**: *Beheer → Medewerkers → + Externe*, met bedrijf, eigen tarief (verkoop) en kostprijs (inkoop).
+  Daarna koppel je ze in een project aan een rol en plan je ze in zoals ieder ander.
+
+## Facturatieschema
+
+Tab *Facturatie*: per maand of per kwartaal, op basis van het berekende totaal incl. kantooropslag of de vaste
+prijs. Elke fase wordt gefactureerd naar rato van het honorarium van de geplande uren in de periode; lopen fases
+tegelijk, dan bevat een termijn het deel van elke lopende fase. Afronding op centen gebeurt cumulatief, zodat de
+termijnen per fase precies optellen tot het fasebedrag. Factuurdatum = laatste dag van de periode. Te downloaden
+als CSV (Excel NL) en op te nemen in de PDF.
 
 ## PDF-export
 
@@ -77,6 +104,9 @@ bestaat uit:
 3. **Uren en honorarium per maand**: per rol, met totaal en cumulatief (maanden volgens de donderdag
    van de week, zoals op tab Budget en in de PACO-export).
 4. **Planning**: de Gantt per 52 weken per pagina, met alleen de fases die in die weken vallen.
+
+Daarnaast: *Facturatieschema* (standaard aan) en *Kostprijs en marge (intern)* (standaard uit; de PDF krijgt
+dan 'INTERN' in de bestandsnaam).
 
 Met *Uurtarieven tonen* uit verdwijnen tarieven, gemiddelde uurtarieven en het honorarium per rol per
 maand, voor een versie zonder tarieven.
