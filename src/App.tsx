@@ -64,7 +64,7 @@ export default function App() {
           </span>
           <span>
             <b>Uren- en honorarium&shy;planning</b>
-            <small>Drees &amp; Sommer Nederland</small>
+            <small>EdWinst</small>
           </span>
         </a>
         <nav className="hoofdnav" aria-label="Hoofdmenu">

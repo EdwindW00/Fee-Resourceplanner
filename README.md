@@ -38,7 +38,7 @@ alleen in de browser van wie ze importeert.
 | Project: instellingen, fasetabel, kalenderafwijkingen (bijv. kerstsluiting) | ✔ |
 | Team: rol → medewerker (zoekbaar), tarief per jaar, projecttarief, status | ✔ |
 | Inzet: bewerkbare tabel, Enter/pijltjes, plakken uit Excel, dupliceren, slepen | ✔ |
-| Planning (Gantt) in D&S-stijl §8, Bezetting, Budget, Controles (klikt door) | ✔ |
+| Planning (Gantt) in EdWinst-stijl §8, Bezetting, Budget, Controles (klikt door) | ✔ |
 | PACO-export: tabel, filters, CSV (puntkomma, BOM, decimale komma) en XLSX | ✔ |
 | Beheer: medewerkers, tarieven, feestdagen; import uit de Excel-template | ✔ |
 | Autosave (browser) en project-back-up als JSON (export/import) | ✔ |
@@ -115,8 +115,8 @@ maand, voor een versie zonder tarieven.
 
 Alle merkkleuren en lettertypen staan bovenin `src/styles.css` (`:root`). De navy-tint en het lettertype
 Barlow (zelf gehost via `@fontsource`, dus zonder externe verzoeken) zijn een **aanname**: vervang ze door
-de officiële waarden uit de Drees & Sommer-huisstijl zodra die beschikbaar zijn. De fasekleuren,
-`#DAE3F3`, `#ED7D31` en de statuskleuren komen uit het D&S-planningsformat (spec §8).
+de officiële waarden uit de EdWinst-huisstijl zodra die beschikbaar zijn. De fasekleuren,
+`#DAE3F3`, `#ED7D31` en de statuskleuren komen uit het EdWinst-planningsformat (spec §8).
 Animaties worden uitgeschakeld als het systeem 'beweging beperken' aan heeft staan.
 
 ## Structuur

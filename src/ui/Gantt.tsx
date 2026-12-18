@@ -82,7 +82,7 @@ export function Gantt({ p, r }: TabProps) {
     [r],
   );
   if (!r.weken.length) return <GeenWeken p={p} />;
-  const links = ['Fase / activiteit D&S', 'Code', 'Wie', 'Uren', 'Kosten (€)'];
+  const links = ['Fase / activiteit EdWinst', 'Code', 'Wie', 'Uren', 'Kosten (€)'];
 
   return (
     <div className="gantt-wrap">

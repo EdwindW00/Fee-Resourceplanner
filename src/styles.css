@@ -1,13 +1,13 @@
 /* ==========================================================================
    Uren- en honorariumplanning – vormgeving
    Merkkleuren en lettertypen staan alleen in :root. Vervang ze daar door de
-   officiële waarden uit de D&S-huisstijl zodra die bekend zijn.
-   Vaste kleuren uit het D&S-planningsformat (spec §8): fasekleuren,
+   officiële waarden uit de EdWinst-huisstijl zodra die bekend zijn.
+   Vaste kleuren uit het EdWinst-planningsformat (spec §8): fasekleuren,
    #DAE3F3 voor gevulde weken, #ED7D31 voor de huidige week, statuskleuren.
    ========================================================================== */
 
 :root {
-  /* Merk (aanname – te vervangen door D&S-huisstijl) */
+  /* Merk (aanname – te vervangen door EdWinst-huisstijl) */
   --navy: #13294b;
   --navy-2: #1d3a66;
   --navy-zacht: #e8edf5;

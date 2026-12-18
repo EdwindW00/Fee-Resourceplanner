@@ -1,6 +1,6 @@
 # Specificatie – Uren- en honorariumplanning (webversie)
 
-> **Doel van dit document:** alles wat nodig is om de Excel-tool *Uren- en honorariumplanning v1.1* om te zetten naar een interne webapplicatie voor Drees & Sommer Nederland.
+> **Doel van dit document:** alles wat nodig is om de Excel-tool *Uren- en honorariumplanning v1.1* om te zetten naar een interne webapplicatie voor EdWinst.
 > **Referentie-implementatie:** `Uren- en honorariumplanning v1.1 - voorbeeld Politie Zwolle.xlsx` en `… - template.xlsx`. Bij twijfel geldt het gedrag van de Excel. De rekenregels in hoofdstuk 6 zijn daaruit overgenomen.
 > **Status:** concept, 9 november 2026. Opsteller: Edwin de Weerd.
 
@@ -36,8 +36,8 @@
 | Projecteigenaar | Project delen met collega's (lezen of bewerken). |
 | Beheerder (finance/bedrijfsbureau) | Medewerkers, tarieven, feestdagen en indexatie-standaard beheren. |
 
-- Inloggen via de bestaande Microsoft-omgeving (SSO, Microsoft Entra ID). *Aanname: D&S gebruikt Microsoft 365; de medewerkerslijst komt uit de M365-directory. Afstemmen met IT.*
-- Uurtarieven en namen zijn vertrouwelijk/persoonsgegevens: alleen toegankelijk voor ingelogde D&S-medewerkers, opslag binnen de EU, en een AVG-check met IT/privacy.
+- Inloggen via de bestaande Microsoft-omgeving (SSO, Microsoft Entra ID). *Aanname: EdWinst gebruikt Microsoft 365; de medewerkerslijst komt uit de M365-directory. Afstemmen met IT.*
+- Uurtarieven en namen zijn vertrouwelijk/persoonsgegevens: alleen toegankelijk voor ingelogde EdWinst-medewerkers, opslag binnen de EU, en een AVG-check met IT/privacy.
 
 ## 4. Datamodel
 
@@ -200,7 +200,7 @@ Alleen **fouten** tellen mee in de statusbalk bovenaan.
 
 ## 8. Look & feel
 
-Overnemen uit het huidige D&S-format (zie de tab Planning van de referentie-Excel):
+Overnemen uit het huidige EdWinst-format (zie de tab Planning van de referentie-Excel):
 
 - **Lettertype:** Calibri (tekst 10pt, koppen Calibri Light 12pt). Weekcellen: Arial 8pt, gecentreerd.
 - **Kopregels Gantt:** Jaar en Maand op `#F2F2F2`, Week en kolomkoppen op `#D9D9D9`. De kolomkoppen staan vet met een zwarte lijn eronder.
@@ -227,7 +227,7 @@ Overnemen uit het huidige D&S-format (zie de tab Planning van de referentie-Exce
 - Werkt in Edge en Chrome (desktop). Op mobiel alleen lezen is voldoende.
 - Autosave, plus een versiegeschiedenis per project (wie heeft wat gewijzigd, en een versie terugzetten).
 - Offerte "bevriezen" (zie 4).
-- Hosting intern of in de D&S-cloudomgeving. Afstemmen met IT: hosting, back-ups, SSO, AVG.
+- Hosting intern of in de EdWinst-cloudomgeving. Afstemmen met IT: hosting, back-ups, SSO, AVG.
 
 ## 11. Voorgestelde aanpak techniek (advies, geen eis)
 
@@ -286,7 +286,7 @@ De officiële Nederlandse feestdagen 2026–2031 staan in de referentie-Excel (t
 - Goede Vrijdag: **nee**.
 - Bevrijdingsdag: **alleen in lustrumjaren** (2030).
 
-*Aanname. Controleren aan de hand van de D&S-arbeidsvoorwaarden.* Koningsdag op zondag verschuift naar zaterdag 26 april.
+*Aanname. Controleren aan de hand van de EdWinst-arbeidsvoorwaarden.* Koningsdag op zondag verschuift naar zaterdag 26 april.
 
 ## 14. Seed-data
 - Medewerkers en tarieven: `DSNL_medewerkers_en_tarieven_2026.xlsx` (tabs "Medewerkers" en "Tarieven 2026"). Bij 33 medewerkers staat de tariefkoppeling op **'Aanname'**: behoud die vlag.
@@ -299,4 +299,4 @@ De officiële Nederlandse feestdagen 2026–2031 staan in de referentie-Excel (t
 3. Hosting, SSO en AVG-akkoord (IT).
 4. Moet de klantversie van de planning de tarieven verbergen?
 5. Bevriezen van offertes: bij status "verstuurd", of handmatig?
-6. Feestdagen- en kerstsluitingsbeleid van D&S.
+6. Feestdagen- en kerstsluitingsbeleid van EdWinst.

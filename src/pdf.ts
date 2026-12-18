@@ -59,7 +59,7 @@ export function maakPdf(p: Project, r: Resultaat, opties: PdfOpties, extra: { nu
   doc.setProperties({
     title: `Uren- en honorariumplanning – ${p.naam}`,
     subject: 'Uren- en honorariumplanning',
-    creator: 'Fee-Resourceplanner',
+    creator: 'EdWinst',
   });
   doc.setFont('helvetica', 'normal');
   doc.setLineHeightFactor(1.2);
@@ -155,7 +155,7 @@ function kopregel(doc: jsPDF, p: Project, titel: string) {
     doc.roundedRect(mx + links * 8, my + i * 1.7, breed * 8, 1.1, 0.3, 0.3, 'F');
   });
   tekst(doc, 'Uren- en honorariumplanning', M + 11, 13.4, 10, NAVY, { stijl: 'bold' });
-  tekst(doc, 'Drees & Sommer Nederland', M + 11, 17.2, 8, GRIJS_LICHT);
+  tekst(doc, 'EdWinst', M + 11, 17.2, 8, GRIJS_LICHT);
   if (titel) tekst(doc, titel, B / 2, 14.6, 10, GRIJS, { uitlijn: 'center' });
   tekst(doc, p.naam || 'Naamloos project', B - M, 13.4, 10, TEKST, { stijl: 'bold', uitlijn: 'right', max: 140 });
   const sub = [p.pacoProjectnr, p.versie].filter(Boolean).join('   ');
