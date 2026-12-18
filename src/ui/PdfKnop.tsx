@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Resultaat } from '../core/calc';
 import type { Project } from '../core/types';
 import { download, veiligeNaam } from '../io';
-import type { PdfOpties } from '../pdf';
+import { maakPdf, type PdfOpties } from '../pdf';
 import { Icoon } from './Icoon';
 
 const SLEUTEL = 'frp.pdfopties.v1';
@@ -18,7 +18,7 @@ function laadOpties(): PdfOpties {
   return STANDAARD;
 }
 
-/** Knop 'PDF' met een klein menu voor de inhoud. De PDF-bibliotheek laadt pas bij gebruik. */
+/** Knop 'PDF' met een klein menu voor de inhoud. De export blijft beschikbaar na een nieuwe publicatie. */
 export function PdfKnop({ p, r }: { p: Project; r: Resultaat }) {
   const [open, setOpen] = useState(false);
   const [bezig, setBezig] = useState(false);
@@ -48,10 +48,9 @@ export function PdfKnop({ p, r }: { p: Project; r: Resultaat }) {
     }
   };
 
-  const maak = async () => {
+  const maak = () => {
     setBezig(true);
     try {
-      const { maakPdf } = await import('../pdf');
       const doc = maakPdf(p, r, opties);
       const delen = [veiligeNaam(p.naam), p.versie && veiligeNaam(p.versie), opties.tarieven ? '' : 'zonder tarieven', opties.marge ? 'INTERN' : ''].filter(Boolean);
       download(`${delen.join(' - ')}.pdf`, doc.output('arraybuffer'), 'application/pdf');
